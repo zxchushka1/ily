@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Для тебя ❤️</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #000000;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Arial', sans-serif;
+        }
+
+        .container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        .word {
+            position: absolute;
+            color: #ff3333;
+            font-weight: bold;
+            white-space: nowrap;
+            text-shadow:
+                0 0 5px #ff0000,
+                0 0 10px #ff0000,
+                0 0 20px #ff0040;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+            opacity: 0;
+            will-change: transform, opacity;
+            transition: opacity 0.9s ease, text-shadow 0.9s ease, transform 0.9s ease;
+        }
+
+        .word.visible {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1.03);
+            text-shadow:
+                0 0 8px #ff0000,
+                0 0 15px #ff0000,
+                0 0 30px #ff0040;
+        }
+
+        .word.hidden {
+            opacity: 0;
+            transform: translate(-50%, -50%) scale(0.85);
+            text-shadow: 0 0 2px #ff0000;
+        }
+
+        .word.center-word {
+            z-index: 20;
+            letter-spacing: 1px;
+        }
+
+        .word.center-word.visible {
+            text-shadow:
+                0 0 10px #ff0000,
+                0 0 22px #ff0000,
+                0 0 45px #ff0040,
+                0 0 70px #ff0040;
+        }
+
+        .sparkle {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            pointer-events: none;
+            box-shadow: 0 0 4px white;
+            z-index: 1;
+            opacity: 0;
+            animation: twinkle 3s infinite ease-in-out;
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.2; transform: scale(0.8); }
+            50%      { opacity: 1;   transform: scale(1.2); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container" id="heartContainer"></div>
+
+    <script>
+        const CENTER_PHRASE = "Я тебя люблю";
+
+        // Ровно как в удачном варианте, только без "Nakupenda".
+        const phrases = [
+            "I love you", "Je t'aime", "Te amo",
+            "Ich liebe dich", "Ti amo", "Eu te amo",
+            "Seni seviyorum", "Ik hou van jou", "Jag älskar dig",
+            "Я тебе кохаю", "Kocham cię", "Miluji tě",
+            "Szeretlek", "Te iubesc", "Volim te",
+            "Ljubim te", "T'estimo", "Te dua",
+            "Mahal kita", "Saya cinta kamu", "Aku cinta kamu",
+            "Mina rakastan sinua", "Tha gaol agam ort",
+            "Ek is lief vir jou", "Te amo mucho", "Jeg elsker deg",
+            "Volim te", "Te quiero", "Tú me gustas",
+            "Bakıyorum seni",
+            "愛してる", "사랑해", "我爱你",
+            "أحبك"
+        ];
+
+        const SVG_NS = "http://www.w3.org/2000/svg";
+        const heartPath = document.createElementNS(SVG_NS, "path");
+        {
+            const pts = [];
+            const N = 500;
+            for (let i = 0; i <= N; i++) {
+                const t = (i / N) * Math.PI * 2;
+                const x = 16 * Math.pow(Math.sin(t), 3);
+                const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+                pts.push(`${i === 0 ? "M" : "L"}${x.toFixed(3)},${y.toFixed(3)}`);
+            }
+            heartPath.setAttribute("d", pts.join(" ") + " Z");
+        }
+        const pathLen = heartPath.getTotalLength();
+
+        function rectsOverlap(a, b, pad = 4) {
+            return !(a.right + pad < b.left || b.right + pad < a.left ||
+                     a.bottom + pad < b.top || b.bottom + pad < a.top);
+        }
+
+        let cycleTimer = null;
+
+        function createHeart() {
+            if (cycleTimer) clearTimeout(cycleTimer);
+
+            const container = document.getElementById('heartContainer');
+            while (container.firstChild) container.removeChild(container.firstChild);
+
+            const width = window.innerWidth;
+            const height = window.innerHeight;
+            const centerX = width / 2;
+            const centerY = height / 2;
+
+            const scaleX = (width * 0.78) / 35;
+            const scaleY = (height * 0.78) / 35;
+            const scale = Math.min(scaleX, scaleY);
+
+            const baseFont = Math.max(8, Math.min(15, scale * 0.5));
+            const total = phrases.length;
+            const items = [];
+
+            phrases.forEach((text, i) => {
+                const len = (i / total) * pathLen;
+                const p = heartPath.getPointAtLength(len);
+
+                const posX = centerX + p.x * scale;
+                const posY = centerY + p.y * scale;
+
+                const el = document.createElement('div');
+                el.className = 'word hidden';
+                el.textContent = text;
+
+                let lenFactor = Math.max(0.6, 1 - (text.length - 10) * 0.02);
+                const isCJK = /[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/.test(text);
+                if (isCJK) lenFactor *= 0.85;
+                const isArabic = /[\u0600-\u06ff]/.test(text);
+                if (isArabic) lenFactor *= 0.7;
+
+                el.style.fontSize = `${(baseFont * lenFactor).toFixed(1)}px`;
+                el.style.left = `${posX}px`;
+                el.style.top = `${posY}px`;
+
+                container.appendChild(el);
+                items.push({ el, x: posX, y: posY, w: 0, h: 0 });
+            });
+
+            const centerEl = document.createElement('div');
+            centerEl.className = 'word center-word hidden';
+            centerEl.textContent = CENTER_PHRASE;
+            const centerFont = Math.max(18, Math.min(40, baseFont * 2.2));
+            centerEl.style.fontSize = `${centerFont.toFixed(1)}px`;
+            centerEl.style.left = `${centerX}px`;
+            centerEl.style.top = `${centerY}px`;
+            container.appendChild(centerEl);
+
+            items.forEach(it => {
+                const r = it.el.getBoundingClientRect();
+                it.w = r.width;
+                it.h = r.height;
+            });
+
+            const cr = centerEl.getBoundingClientRect();
+            const centerItem = {
+                el: centerEl, x: centerX, y: centerY,
+                w: cr.width, h: cr.height, isCenter: true
+            };
+
+            const allForPacking = items.concat([centerItem]);
+            const ITER = 60;
+            for (let iter = 0; iter < ITER; iter++) {
+                let moved = false;
+                for (let i = 0; i < allForPacking.length; i++) {
+                    for (let j = i + 1; j < allForPacking.length; j++) {
+                        const a = allForPacking[i];
+                        const b = allForPacking[j];
+                        if (a.isCenter && b.isCenter) continue;
+
+                        const rectA = {
+                            left: a.x - a.w / 2, right: a.x + a.w / 2,
+                            top: a.y - a.h / 2, bottom: a.y + a.h / 2
+                        };
+                        const rectB = {
+                            left: b.x - b.w / 2, right: b.x + b.w / 2,
+                            top: b.y - b.h / 2, bottom: b.y + b.h / 2
+                        };
+                        if (!rectsOverlap(rectA, rectB, 2)) continue;
+                        moved = true;
+
+                        let dx = b.x - a.x;
+                        let dy = b.y - a.y;
+                        let dist = Math.hypot(dx, dy) || 0.001;
+                        const minDistX = (a.w + b.w) / 2 + 4;
+                        const minDistY = (a.h + b.h) / 2 + 4;
+                        if (dist < 0.5) { dx = 0; dy = (j % 2 === 0 ? 1 : -1); }
+
+                        const overlapX = minDistX - Math.abs(dx);
+                        const overlapY = minDistY - Math.abs(dy);
+
+                        let pushX = 0, pushY = 0;
+                        if (overlapX < overlapY) pushX = (dx >= 0 ? 1 : -1) * (overlapX / 2 + 1);
+                        else pushY = (dy >= 0 ? 1 : -1) * (overlapY / 2 + 1);
+
+                        if (a.isCenter) { b.x += pushX * 2; b.y += pushY * 2; }
+                        else if (b.isCenter) { a.x -= pushX * 2; a.y -= pushY * 2; }
+                        else { a.x -= pushX; a.y -= pushY; b.x += pushX; b.y += pushY; }
+
+                        const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+                        if (!a.isCenter) {
+                            a.x = clamp(a.x, a.w / 2 + 4, width - a.w / 2 - 4);
+                            a.y = clamp(a.y, a.h / 2 + 4, height - a.h / 2 - 4);
+                        }
+                        if (!b.isCenter) {
+                            b.x = clamp(b.x, b.w / 2 + 4, width - b.w / 2 - 4);
+                            b.y = clamp(b.y, b.h / 2 + 4, height - b.h / 2 - 4);
+                        }
+                    }
+                }
+                if (!moved) break;
+            }
+
+            items.forEach(it => {
+                it.el.style.left = `${it.x}px`;
+                it.el.style.top = `${it.y}px`;
+            });
+
+            centerEl.style.left = `${centerX}px`;
+            centerEl.style.top = `${centerY}px`;
+
+            startCycle(items, centerEl);
+        }
+
+        function startCycle(items, centerEl) {
+            const appearDur = 900;
+            const appearStagger = 120;
+            const holdTime = 5000;
+            const disappearDur = 900;
+            const disappearStagger = 90;
+
+            const totalAppear = (items.length - 1) * appearStagger + appearDur;
+            const totalDisappear = (items.length - 1) * disappearStagger + disappearDur;
+
+            items.forEach((it, i) => {
+                setTimeout(() => {
+                    it.el.classList.remove('hidden');
+                    it.el.classList.add('visible');
+                }, i * appearStagger);
+            });
+
+            const centerAppearDelay = totalAppear + 250;
+            setTimeout(() => {
+                centerEl.classList.remove('hidden');
+                centerEl.classList.add('visible');
+            }, centerAppearDelay);
+
+            const disappearStart = centerAppearDelay + appearDur + holdTime;
+            setTimeout(() => {
+                centerEl.classList.remove('visible');
+                centerEl.classList.add('hidden');
+            }, disappearStart);
+
+            items.forEach((it, i) => {
+                setTimeout(() => {
+                    it.el.classList.remove('visible');
+                    it.el.classList.add('hidden');
+                }, disappearStart + 300 + i * disappearStagger);
+            });
+
+            const cycleEnd = disappearStart + 300 + totalDisappear + 400;
+            cycleTimer = setTimeout(() => {
+                startCycle(items, centerEl);
+            }, cycleEnd);
+        }
+
+        function addStars() {
+            const count = 60;
+            const body = document.body;
+            for (let i = 0; i < count; i++) {
+                const star = document.createElement('div');
+                star.className = 'sparkle';
+                const size = Math.random() * 2 + 1;
+                star.style.width = `${size}px`;
+                star.style.height = `${size}px`;
+                star.style.left = `${Math.random() * 100}vw`;
+                star.style.top = `${Math.random() * 100}vh`;
+                star.style.animationDelay = `${Math.random() * 3}s`;
+                body.appendChild(star);
+            }
+        }
+
+        addStars();
+        window.addEventListener('load', createHeart);
+        window.addEventListener('resize', createHeart);
+    </script>
+</body>
+</html>
